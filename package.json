@@ -1,0 +1,26 @@
+{
+  "name": "seed-login-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Example third-party site demonstrating Sign in with Seed, signing, and encryption",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@seed-hypermedia/client": "file:../Seed/frontend/packages/client",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.0.7"
+  }
+}
