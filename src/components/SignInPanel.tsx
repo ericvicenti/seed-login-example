@@ -1,21 +1,26 @@
 import {useState} from 'react'
-import * as session from '../seed-session'
+import * as seed from '../seed'
 
+/** Step 1: pick a vault and redirect to it. */
 export function SignInPanel({onError}: {onError: (message: string) => void}) {
-  const [vaultInput, setVaultInput] = useState(session.DEFAULT_VAULT_ORIGIN)
+  // Defaults to the public vault, so nothing needs to run locally.
+  const [vault, setVault] = useState(seed.DEFAULT_VAULT_URL)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const resolved = safeNormalize(vaultInput)
+  // Show the user exactly where they'll be sent.
+  let endpoint: string | null = null
+  try {
+    endpoint = seed.normalizeVaultUrl(vault)
+  } catch {
+    endpoint = null
+  }
 
   async function handleSignIn() {
-    if (!resolved) {
-      onError(`"${vaultInput}" is not a valid vault URL.`)
-      return
-    }
+    if (!endpoint) return
     setBusy(true)
     try {
-      await session.signIn({vaultUrl: resolved, email})
+      await seed.signIn(endpoint, email)
     } catch (err) {
       setBusy(false)
       onError(err instanceof Error ? err.message : String(err))
@@ -26,7 +31,7 @@ export function SignInPanel({onError}: {onError: (message: string) => void}) {
     <div className="card">
       <h2>Connect your identity</h2>
       <p className="muted">
-        You'll be redirected to your vault to approve this site. Approving creates a session key scoped to{' '}
+        You'll be sent to your vault to approve this site. Approving creates a signing key scoped to{' '}
         <code>{window.location.origin}</code>.
       </p>
 
@@ -34,16 +39,16 @@ export function SignInPanel({onError}: {onError: (message: string) => void}) {
         <span>Vault</span>
         <input
           type="text"
-          value={vaultInput}
-          onChange={(event) => setVaultInput(event.target.value)}
-          placeholder={session.DEFAULT_VAULT_ORIGIN}
+          value={vault}
+          onChange={(event) => setVault(event.target.value)}
+          placeholder={seed.DEFAULT_VAULT_URL}
           spellCheck={false}
           autoCapitalize="off"
         />
         <small className="muted">
-          {resolved ? (
+          {endpoint ? (
             <>
-              Delegation endpoint: <code>{resolved}</code>
+              Redirects to <code>{endpoint}</code>
             </>
           ) : (
             <span className="warn">Not a valid URL</span>
@@ -62,20 +67,12 @@ export function SignInPanel({onError}: {onError: (message: string) => void}) {
           placeholder="you@example.com"
           spellCheck={false}
         />
-        <small className="muted">Pre-fills the vault's sign-in form. Nothing is sent from this page.</small>
+        <small className="muted">Only pre-fills the vault's own sign-in form.</small>
       </label>
 
-      <button className="primary" onClick={handleSignIn} disabled={busy || !resolved}>
+      <button className="primary" onClick={handleSignIn} disabled={busy || !endpoint}>
         {busy ? 'Redirecting…' : 'Sign in with Seed'}
       </button>
     </div>
   )
-}
-
-function safeNormalize(input: string): string | null {
-  try {
-    return session.normalizeVaultUrl(input)
-  } catch {
-    return null
-  }
 }

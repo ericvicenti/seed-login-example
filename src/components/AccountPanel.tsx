@@ -1,12 +1,13 @@
 import type {StoredSession} from '@seed-hypermedia/client/hmauth'
-import * as session from '../seed-session'
+import * as seed from '../seed'
 
+/** Who's signed in, and what the vault handed us. */
 export function AccountPanel({
   account,
-  session: signingSession,
+  session,
   onSignOut,
 }: {
-  account: session.StoredAccount
+  account: seed.Account
   session: StoredSession
   onSignOut: () => void
 }) {
@@ -14,13 +15,13 @@ export function AccountPanel({
     <div className="card">
       <div className="account-head">
         {account.avatar ? (
-          <img className="avatar" src={ipfsToHttp(account.avatar, account.vaultUrl)} alt="" />
+          <img className="avatar" src={avatarUrl(account)} alt="" />
         ) : (
           <div className="avatar placeholder" aria-hidden="true" />
         )}
         <div>
           <h2>{account.name || 'Signed in'}</h2>
-          <p className="muted mono">{session.shortPrincipal(account.accountPrincipal)}</p>
+          <p className="muted mono">{seed.shorten(account.principal)}</p>
         </div>
         <button className="ghost" onClick={onSignOut}>
           Sign out
@@ -28,45 +29,39 @@ export function AccountPanel({
       </div>
 
       <dl className="facts">
-        <div>
-          <dt>Account principal</dt>
-          <dd className="mono wrap">{account.accountPrincipal}</dd>
-        </div>
-        <div>
-          <dt>Session key (this site only)</dt>
-          <dd className="mono wrap">{signingSession.principal}</dd>
-        </div>
-        <div>
-          <dt>Capability CID</dt>
-          <dd className="mono wrap">{account.capabilityCid}</dd>
-        </div>
+        <Fact label="Account">{account.principal}</Fact>
+        <Fact label="Session key (this site only)">{session.principal}</Fact>
+        <Fact label="Capability">{account.capabilityCid}</Fact>
         <div>
           <dt>Vault</dt>
           <dd className="wrap">
-            <a href={session.accountSettingsUrl(account.vaultUrl, account.accountPrincipal)} target="_blank" rel="noreferrer">
+            <a href={seed.accountSettingsUrl(account)} target="_blank" rel="noreferrer">
               {new URL(account.vaultUrl).origin}
             </a>
           </dd>
         </div>
-        {account.notifyServerUrl ? (
-          <div>
-            <dt>Notification server</dt>
-            <dd className="wrap">{account.notifyServerUrl}</dd>
-          </div>
-        ) : null}
       </dl>
 
       <p className="muted small">
-        The capability is a signed, public blob — it is not a secret. Authority comes from holding the session key it
-        delegates to, which stays non-extractable in this browser.
+        The capability is a public signed blob, not a secret. What grants authority is holding the session key it points
+        at — and that key can't be read out of this browser.
       </p>
     </div>
   )
 }
 
-/** Profile avatars are usually IPFS CIDs; render them through the vault's gateway. */
-function ipfsToHttp(avatar: string, vaultUrl: string): string {
+function Fact({label, children}: {label: string; children: string}) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className="mono wrap">{children}</dd>
+    </div>
+  )
+}
+
+/** Avatars are usually IPFS CIDs; serve them through the vault's gateway. */
+function avatarUrl(account: seed.Account): string {
+  const avatar = account.avatar!
   if (/^https?:\/\//i.test(avatar)) return avatar
-  const cid = avatar.replace(/^ipfs:\/\//i, '')
-  return `${new URL(vaultUrl).origin}/ipfs/${cid}`
+  return `${new URL(account.vaultUrl).origin}/ipfs/${avatar.replace(/^ipfs:\/\//i, '')}`
 }

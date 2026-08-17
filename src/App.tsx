@@ -1,39 +1,40 @@
 import type {StoredSession} from '@seed-hypermedia/client/hmauth'
-import {useCallback, useEffect, useRef, useState} from 'react'
-import {SignInPanel} from './components/SignInPanel'
+import {useEffect, useRef, useState} from 'react'
 import {AccountPanel} from './components/AccountPanel'
-import {SignPanel} from './components/SignPanel'
 import {EncryptPanel} from './components/EncryptPanel'
-import * as session from './seed-session'
+import {SignInPanel} from './components/SignInPanel'
+import {SignPanel} from './components/SignPanel'
+import * as seed from './seed'
 
 export function App() {
-  const [account, setAccount] = useState<session.StoredAccount | null>(null)
-  const [signingSession, setSigningSession] = useState<StoredSession | null>(null)
+  const [account, setAccount] = useState<seed.Account | null>(null)
+  const [session, setSession] = useState<StoredSession | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // StrictMode double-invokes effects in dev; the callback params are consumed
-  // exactly once, so guard against replaying them against a cleared session.
-  const initialized = useRef(false)
+  // React StrictMode runs effects twice in dev. The callback params can only be
+  // consumed once, so make sure we only try it once.
+  const started = useRef(false)
 
   useEffect(() => {
-    if (initialized.current) return
-    initialized.current = true
+    if (started.current) return
+    started.current = true
 
     void (async () => {
       try {
-        const returning = await session.completeSignIn()
-        const current = returning ?? session.getStoredAccount()
+        // Either we just came back from the vault, or we were already signed in.
+        const current = (await seed.completeSignIn()) ?? seed.getStoredAccount()
         if (!current) return
 
-        const stored = await session.getSession(current)
+        const stored = await seed.loadSession(current)
         if (!stored) {
-          // The account record outlived its signing key (e.g. site data cleared).
-          session.clearStoredAccount()
+          // The account outlived its key (site data cleared) — start over.
+          seed.clearStoredAccount()
           return
         }
+
         setAccount(current)
-        setSigningSession(stored)
+        setSession(stored)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
       } finally {
@@ -42,21 +43,21 @@ export function App() {
     })()
   }, [])
 
-  const handleSignOut = useCallback(async () => {
+  async function handleSignOut() {
     if (!account) return
-    await session.signOut(account)
+    await seed.signOut(account)
     setAccount(null)
-    setSigningSession(null)
+    setSession(null)
     setError(null)
-  }, [account])
+  }
 
   return (
     <div className="page">
       <header className="header">
         <h1>Sign in with Seed</h1>
         <p className="subtitle">
-          An example third-party site that authenticates against a Seed vault, then signs and encrypts content with the
-          delegated key.
+          An example site that signs in through a Seed vault, then signs and encrypts content with the key the vault
+          delegates to it.
         </p>
       </header>
 
@@ -70,11 +71,11 @@ export function App() {
 
       {loading ? (
         <div className="card muted">Checking for an existing session…</div>
-      ) : account && signingSession ? (
+      ) : account && session ? (
         <>
-          <AccountPanel account={account} session={signingSession} onSignOut={handleSignOut} />
-          <SignPanel session={signingSession} />
-          <EncryptPanel session={signingSession} />
+          <AccountPanel account={account} session={session} onSignOut={handleSignOut} />
+          <SignPanel session={session} />
+          <EncryptPanel session={session} />
         </>
       ) : (
         <SignInPanel onError={setError} />
@@ -82,9 +83,8 @@ export function App() {
 
       <footer className="footer">
         <p>
-          The vault never hands over your account key. It signs a <code>Capability</code> delegating the{' '}
-          <code>AGENT</code> role to a non-extractable session key this site generated, and that key does the signing
-          locally.
+          Your account key never leaves the vault. It signs a <code>Capability</code> delegating limited authority to a
+          key this site generated, and that key does the signing locally.
         </p>
       </footer>
     </div>
